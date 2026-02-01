@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Spam / Ticket Classifier</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Arial; margin: 40px; max-width: 900px; }
+    textarea { width: 100%; padding: 12px; font-size: 14px; }
+    button { padding: 10px 14px; font-size: 14px; cursor: pointer; }
+    .card { margin-top: 16px; padding: 14px; border: 1px solid #ddd; border-radius: 12px; }
+    .muted { color: #666; font-size: 13px; }
+    .row { display:flex; gap:10px; align-items:center; margin-top: 10px;}
+    .label { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Spam / Ticket Classifier</h1>
+  <p class="muted">Mesajı yaz → API tahmin etsin (spam / billing / technical / general)</p>
+
+  <textarea id="text" rows="7" placeholder="Mesajı buraya yaz..."></textarea>
+
+  <div class="row">
+    <button id="btn">Tahmin Et</button>
+    <span id="status" class="muted"></span>
+  </div>
+
+  <div id="result" class="card" style="display:none;"></div>
+
+  <script>
+    const btn = document.getElementById("btn");
+    const statusEl = document.getElementById("status");
+    const resultEl = document.getElementById("result");
+    const textEl = document.getElementById("text");
+
+    async function runPredict() {
+      const text = textEl.value.trim();
+      resultEl.style.display = "none";
+      statusEl.textContent = "";
+
+      if (text.length < 3) {
+        statusEl.textContent = "En az 3 karakter yaz.";
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = "Tahmin ediliyor...";
+
+      try {
+        const res = await fetch("/api/v1/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+
+        if (!res.ok) {
+          const err = await res.text();
+          throw new Error(err);
+        }
+
+        const data = await res.json();
+        resultEl.style.display = "block";
+        resultEl.innerHTML = `
+          <div><span class="label">Label:</span> ${data.label}</div>
+          <div><span class="label">Confidence:</span> ${data.confidence}</div>
+        `;
+        statusEl.textContent = "Bitti.";
+      } catch (e) {
+        statusEl.textContent = "Hata: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    btn.addEventListener("click", runPredict);
+  </script>
+</body>
+</html>
